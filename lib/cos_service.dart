@@ -1,3 +1,4 @@
+import 'host_apis.dart';
 import 'pigeon.dart';
 
 class CosService {
@@ -5,7 +6,7 @@ class CosService {
 
   CosService(this.serviceKey);
 
-  final CosServiceApi cosApi = CosServiceApi();
+  final HostCosServiceApi cosApi = createHostCosServiceApi();
 
   Future<Map<String?, String?>> headObject(String bucket, String cosPath,
       {String? region, String? versionId, SessionQCloudCredentials? sessionCredentials}) {

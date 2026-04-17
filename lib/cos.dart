@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 
 import 'fetch_dns.dart';
+import 'host_apis.dart';
 import 'pigeon.dart';
 
 import 'cos_service.dart';
@@ -13,6 +14,12 @@ import 'impl_flutter_cos_api.dart';
 
 typedef OnLogCallBack = Function(LogEntity entity);
 
+void _trace(String message) {
+  if (!kIsWeb) {
+    debugPrint('[COS] $message');
+  }
+}
+
 class Cos {
   static const String defaultKey = "";
 
@@ -20,13 +27,13 @@ class Cos {
 
   final ImplFlutterCosApi flutterCosApi = ImplFlutterCosApi();
   Cos._internal() {
-    FlutterCosApi.setup(flutterCosApi);
+    setupFlutterCosApiBridge(flutterCosApi);
   }
 
   factory Cos() => _instance;
   static final Cos _instance = Cos._internal();
 
-  final CosApi _cosApi = CosApi();
+  final HostCosApi _cosApi = createHostCosApi();
 
   final Map<String, CosService> _cosServices = HashMap();
   final Map<String, CosTransferManger> _cosTransferMangers = HashMap();
@@ -75,6 +82,7 @@ class Cos {
     if (!_initialized) {
       _initialized = true;
       _iFetchCredentials = iFetchCredentials;
+      _trace('initWithSessionCredential start');
       return await _cosApi.initWithSessionCredential();
     } else {
       if (kDebugMode) {
@@ -127,9 +135,11 @@ class Cos {
 
   Future<CosTransferManger> registerDefaultTransferManger(
       CosXmlServiceConfig config, TransferConfig transferConfig) async {
+    _trace('registerDefaultTransferManger start region=${config.region}');
     String key = await _cosApi.registerDefaultTransferManger(config, transferConfig);
     var cosTransferManger = CosTransferManger(key);
     _cosTransferMangers[key] = cosTransferManger;
+    _trace('registerDefaultTransferManger done key=$key');
     return cosTransferManger;
   }
 
@@ -151,9 +161,11 @@ class Cos {
       throw IllegalArgumentException("register key cannot be empty");
     }
 
+    _trace('registerTransferManger start key=$serviceKey region=${config.region}');
     String key = await _cosApi.registerTransferManger(serviceKey, config, transferConfig);
     var cosTransferManger = CosTransferManger(key);
     _cosTransferMangers[key] = cosTransferManger;
+    _trace('registerTransferManger done key=$key');
     return cosTransferManger;
   }
 
@@ -214,6 +226,7 @@ class Cos {
   Future<void> addLogListener(void Function(LogEntity) callback) async {
     int key = callback.hashCode;
     _logListeners[key] = callback;
+    _trace('addLogListener key=$key');
     return await _cosApi.addLogListener(key);
   }
   Future<void> removeLogListener(void Function(LogEntity) callback) async {

@@ -1,18 +1,45 @@
 import 'dart:collection';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
+import 'host_apis.dart';
 import 'pigeon.dart';
 import 'transfer_task.dart';
 
 import 'enums.dart';
 import 'exceptions.dart';
 
+void _trace(String message) {
+  debugPrint('[COS][Transfer] $message');
+}
+
+String _describeSessionCredential(SessionQCloudCredentials? credential) {
+  if (credential == null) {
+    return '未传入';
+  }
+  return 'secretId=${credential.secretId}, secretKey=${credential.secretKey}, token=${credential.token}, startTime=${credential.startTime}, expiredTime=${credential.expiredTime}';
+}
+
+String _describeHeaders(Map<String, String>? headers) {
+  if (headers == null || headers.isEmpty) {
+    return '无';
+  }
+  return headers.entries.map((entry) => '${entry.key}=${entry.value}').join(', ');
+}
+
+String _describeNoSignHeaders(List<String?>? headers) {
+  if (headers == null || headers.isEmpty) {
+    return '无';
+  }
+  return headers.map((item) => item ?? 'null').join(', ');
+}
+
 class CosTransferManger {
   late final String _transferKey;
 
   CosTransferManger(this._transferKey);
 
-  final CosTransferApi _transferApi = CosTransferApi();
+  final HostCosTransferApi _transferApi = createHostCosTransferApi();
 
   //回调map
   final Map<int, ResultListener> _resultListeners = HashMap();
@@ -38,6 +65,11 @@ class CosTransferManger {
       throw IllegalArgumentException("filePath or byteArr cannot be empty");
     }
 
+    _trace(
+        '上传开始 transferKey=$_transferKey bucket=$bucket cosPath=$cosPath region=$region filePath=$filePath bytes=${byteArr?.length} uploadId=$uploadId hasSession=${sessionCredentials != null}');
+    _trace(
+        '上传参数总览(来自 object_uploader) bucket=$bucket, cosPath=$cosPath, region=$region, filePath=$filePath, byteArr长度=${byteArr?.length}, uploadId=$uploadId, storageClass=$stroageClass, trafficLimit=$trafficLimit, callbackParam=$callbackParam, customHeaders=${_describeHeaders(customHeaders)}, noSignHeaders=${_describeNoSignHeaders(noSignHeaders)}, sessionCredentials=${_describeSessionCredential(sessionCredentials)}');
+
     int? resultCallbackKey = _addResultListener(resultListener);
     int? stateCallbackKey = _addStateCallBack(stateCallback);
     int? progressCallbackKey = _addProgressCallBack(progressCallBack);
@@ -60,6 +92,8 @@ class CosTransferManger {
         stateCallbackKey,
         progressCallbackKey,
         initMultipleUploadCallbackKey,sessionCredentials);
+
+    _trace('上传任务已创建 taskId=$taskId transferKey=$_transferKey');
 
     return TransferTask(_transferKey, taskId, _transferApi);
   }
@@ -95,6 +129,7 @@ class CosTransferManger {
   }
 
   void runResultSuccessCallBack(int key, Map<String?, String?>? header, CosXmlResult? result) {
+    _trace('上传结果成功 key=$key eTag=${result?.eTag} accessUrl=${result?.accessUrl}');
     _resultListeners[key]?.successCallBack.call(header, result);
     _resultListeners.remove(key);
     _stateCallBacks.remove(key);
@@ -103,6 +138,8 @@ class CosTransferManger {
 
   void runResultFailCallBack(int key, CosXmlClientException? clientException,
       CosXmlServiceException? serviceException) {
+    _trace(
+        '上传结果失败 key=$key client=${_describeClientException(clientException)} service=${_describeServiceException(serviceException)}');
     _resultListeners[key]?.failCallBack.call(clientException, serviceException);
     _resultListeners.remove(key);
     _stateCallBacks.remove(key);
@@ -110,14 +147,18 @@ class CosTransferManger {
   }
 
   void runStateCallBack(int key, String state) {
+    _trace('上传状态回调 key=$key state=$state');
     _stateCallBacks[key]?.call(TransferState.values.byName(state));
   }
 
   void runProgressCallBack(int key, int complete, int target) {
+    _trace('上传进度回调 key=$key complete=$complete target=$target');
     _progressCallBacks[key]?.call(complete, target);
   }
 
   void runInitMultipleUploadCallback(int key, String bucket, String cosKey, String uploadId) {
+    _trace(
+        '分块上传初始化回调 key=$key bucket=$bucket cosKey=$cosKey uploadId=$uploadId');
     _initMultipleUploadCallbacks[key]?.call(bucket, cosKey, uploadId);
   }
 
@@ -138,6 +179,20 @@ class CosTransferManger {
       return stateCallbackKey;
     }
     return null;
+  }
+
+  String _describeClientException(CosXmlClientException? exception) {
+    if (exception == null) {
+      return 'null';
+    }
+    return 'code=${exception.errorCode} message=${exception.message} details=${exception.details}';
+  }
+
+  String _describeServiceException(CosXmlServiceException? exception) {
+    if (exception == null) {
+      return 'null';
+    }
+    return 'status=${exception.statusCode} errorCode=${exception.errorCode} requestId=${exception.requestId} message=${exception.errorMessage} details=${exception.details}';
   }
 
   int? _addProgressCallBack(ProgressCallBack? progressCallBack) {
@@ -188,4 +243,3 @@ typedef ProgressCallBack = Function(int complete, int target);
 /// @param cosKey Object 的名称
 /// @param uploadId 在后续上传中使用的 ID
 typedef InitMultipleUploadCallback = Function(String bucket, String cosKey, String uploadId);
-

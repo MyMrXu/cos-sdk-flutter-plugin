@@ -1,9 +1,9 @@
-import 'pigeon.dart';
+import 'host_apis.dart';
 
 class TransferTask {
   late final String _taskId;
   late final String _transferKey;
-  late final CosTransferApi _transferApi;
+  late final HostCosTransferApi _transferApi;
 
   TransferTask(this._transferKey, this._taskId, this._transferApi);
 

@@ -18,6 +18,9 @@ class ImplFlutterCosApi extends FlutterCosApi{
 
   @override
   Future<SessionQCloudCredentials> fetchSessionCredentials() {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] fetchSessionCredentials start');
+    }
     return Cos().getFetchCredentials().fetchSessionCredentials();
   }
 
@@ -50,26 +53,42 @@ class ImplFlutterCosApi extends FlutterCosApi{
 
   @override
   void progressCallback(String transferKey, int key, int complete, int target) {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] progressCallback transferKey=$transferKey key=$key complete=$complete target=$target');
+    }
     Cos().getTransferManger(transferKey).runProgressCallBack(key, complete, target);
   }
 
   @override
   void resultFailCallback(String transferKey, int key, CosXmlClientException? clientException, CosXmlServiceException? serviceException) {
+    if (kDebugMode) {
+      debugPrint(
+          '[COS][Bridge] resultFailCallback transferKey=$transferKey key=$key client=${_describeClientException(clientException)} service=${_describeServiceException(serviceException)}');
+    }
     Cos().getTransferManger(transferKey).runResultFailCallBack(key, clientException, serviceException);
   }
 
   @override
   void resultSuccessCallback(String transferKey, int key, Map<String?, String?>? header, CosXmlResult? result) {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] resultSuccessCallback transferKey=$transferKey key=$key eTag=${result?.eTag}');
+    }
     Cos().getTransferManger(transferKey).runResultSuccessCallBack(key, header, result);
   }
 
   @override
   void stateCallback(String transferKey, int key, String state) {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] stateCallback transferKey=$transferKey key=$key state=$state');
+    }
     Cos().getTransferManger(transferKey).runStateCallBack(key, state);
   }
 
   @override
   void initMultipleUploadCallback(String transferKey, int key, String bucket, String cosKey, String uploadId) {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] initMultipleUploadCallback transferKey=$transferKey key=$key uploadId=$uploadId');
+    }
     Cos().getTransferManger(transferKey).runInitMultipleUploadCallback(key, bucket, cosKey, uploadId);
   }
 
@@ -122,6 +141,23 @@ class ImplFlutterCosApi extends FlutterCosApi{
 
   @override
   void onLog(int key, LogEntity entity) {
+    if (kDebugMode) {
+      debugPrint('[COS][Bridge] onLog key=$key level=${entity.level} tag=${entity.tag} message=${entity.message}');
+    }
     Cos().getLogListeners()[key]?.call(entity);
+  }
+
+  String _describeClientException(CosXmlClientException? exception) {
+    if (exception == null) {
+      return 'null';
+    }
+    return 'code=${exception.errorCode} message=${exception.message} details=${exception.details}';
+  }
+
+  String _describeServiceException(CosXmlServiceException? exception) {
+    if (exception == null) {
+      return 'null';
+    }
+    return 'status=${exception.statusCode} errorCode=${exception.errorCode} requestId=${exception.requestId} message=${exception.errorMessage} details=${exception.details}';
   }
 }
